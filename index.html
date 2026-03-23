@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Siqueira Finanças Pessoais</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans pb-28 dark:bg-slate-950 dark:text-white transition-colors duration-300">
+
+    <header class="bg-emerald-600 dark:bg-emerald-800 text-white p-7 pt-9 shadow-2xl sticky top-0 z-50 rounded-b-[2.5rem]">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-black tracking-tight italic">Siqueira<span class="font-light not-italic opacity-80">Home</span></h1>
+                <p id="dataHoje" class="text-[10px] opacity-70 font-bold uppercase tracking-widest"></p>
+            </div>
+            <button onclick="exportarCSV()" class="bg-white/10 p-3 rounded-2xl border border-white/20 active:scale-90 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <div class="max-w-md mx-auto px-5 mt-6 space-y-6">
+        
+        <section class="bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] shadow-sm border border-slate-100 dark:border-slate-800">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <p class="text-[10px] text-slate-400 font-black uppercase tracking-[0.2em] mb-1">Saldo em Conta</p>
+                    <h2 id="saldoGeral" class="text-4xl font-black tracking-tight text-slate-950 dark:text-white">R$ 0,00</h2>
+                </div>
+                <div class="w-16 h-16">
+                    <canvas id="chartCategorias"></canvas>
+                </div>
+            </div>
+            
+            <div class="space-y-2 pt-4 border-t border-slate-50 dark:border-slate-800">
+                <div class="flex justify-between text-[10px] font-black text-slate-400 uppercase">
+                    <span>Meta de Reserva</span>
+                    <span id="percentMeta" class="text-emerald-500">0%</span>
+                </div>
+                <div class="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                    <div id="barraMeta" class="bg-emerald-500 h-full rounded-full transition-all duration-1000" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-white dark:bg-slate-900 p-6 rounded-[2.5rem] shadow-xl border border-slate-50 dark:border-slate-800">
+            <div class="flex gap-3 mb-4">
+                <input id="desc" type="text" placeholder="Ex: Aluguel, Supermercado..." class="flex-1 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 outline-none border-none text-sm font-bold">
+                <input id="dataInput" type="date" class="w-12 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-none text-[10px] text-slate-400">
+            </div>
+            
+            <div class="flex gap-3 mb-6">
+                <input id="val" type="number" inputmode="decimal" placeholder="R$ 0,00" class="w-1/2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 font-black text-2xl border-none">
+                <select id="cat" class="w-1/2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-xs font-bold border-none appearance-none text-slate-600 dark:text-slate-300">
+                    <option value="" disabled selected>O que é?</option>
+                    <option value="Receita">💰 Receita / Salário</option>
+                    <option value="Cartão">💳 Cartão de Crédito</option>
+                    <option value="Moradia">🏠 Moradia (Luz, Aluguel)</option>
+                    <option value="Mercado">🛒 Mercado / Compras</option>
+                    <option value="Lazer">🍿 Lazer / Família</option>
+                    <option value="Investimento">🚀 Investimento</option>
+                    <option value="Outros">⚙️ Outros</option>
+                </select>
+            </div>
+
+            <div class="flex gap-4">
+                <button onclick="add('entrada')" class="flex-1 bg-emerald-600 text-white font-black py-5 rounded-2xl shadow-lg shadow-emerald-200 dark:shadow-none active:scale-95 transition-all text-xs uppercase tracking-widest">Recebi</button>
+                <button onclick="add('saida')" class="flex-1 bg-slate-950 dark:bg-slate-700 text-white font-black py-5 rounded-2xl shadow-lg shadow-slate-300 dark:shadow-none active:scale-95 transition-all text-xs uppercase tracking-widest">Paguei</button>
+            </div>
+        </section>
+
+        <section class="pb-10">
+            <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] px-2 mb-4">Histórico Mensal</h3>
+            <div id="lista" class="space-y-4"></div>
+        </section>
+    </div>
+
+    <script>
+        const iconesMap = {
+            'Receita': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`,
+            'Cartão': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`,
+            'Moradia': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+            'Mercado': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>`,
+            'Lazer': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/></svg>`,
+            'Investimento': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`,
+            'default': `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`
+        };
+
+        let transacoes = JSON.parse(localStorage.getItem('siqueira_finance_pessoal')) || [];
+        let chart;
+        const metaPoupanca = 3000; // Meta mensal de economia
+
+        function atualizar() {
+            const lista = document.getElementById('lista');
+            document.getElementById('dataHoje').innerText = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+            
+            lista.innerHTML = '';
+            let ent = 0; let sai = 0;
+            const resumoCat = {};
+
+            transacoes.forEach((t, i) => {
+                if (t.tipo === 'entrada') ent += t.valor; else sai += t.valor;
+                resumoCat[t.cat] = (resumoCat[t.cat] || 0) + t.valor;
+
+                const icone = iconesMap[t.cat] || iconesMap['default'];
+                const corIcone = t.tipo === 'entrada' ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 dark:bg-slate-800 text-slate-500';
+
+                lista.innerHTML += `
+                    <div class="flex justify-between items-center bg-white dark:bg-slate-900 p-5 rounded-[2rem] shadow-sm border border-slate-50 dark:border-slate-800 transition-all">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl ${corIcone} flex items-center justify-center">
+                                ${icone}
+                            </div>
+                            <div>
+                                <p class="font-bold text-slate-900 dark:text-white text-sm">${t.desc}</p>
+                                <p class="text-[9px] text-slate-400 font-black uppercase tracking-widest">${t.data} • ${t.cat}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-black ${t.tipo==='entrada'?'text-emerald-600':'text-rose-500'} text-sm">
+                                ${t.tipo==='entrada'?'+':'-'} R$ ${t.valor.toLocaleString('pt-BR', {minimumFractionDigits:2})}
+                            </p>
+                            <button onclick="del(${i})" class="text-[8px] font-black text-slate-300 uppercase tracking-tighter">Remover</button>
+                        </div>
+                    </div>`;
+            });
+
+            const saldo = ent - sai;
+            document.getElementById('totalEntradas').innerText = `R$ ${ent.toLocaleString('pt-BR')}`;
+            document.getElementById('totalSaidas').innerText = `R$ ${sai.toLocaleString('pt-BR')}`;
+            document.getElementById('saldoGeral').innerText = `R$ ${saldo.toLocaleString('pt-BR')}`;
+            
+            const percent = Math.min((ent / metaPoupanca) * 100, 100).toFixed(0);
+            document.getElementById('barraMeta').style.width = percent + '%';
+            document.getElementById('percentMeta').innerText = percent + '%';
+
+            localStorage.setItem('siqueira_finance_pessoal', JSON.stringify(transacoes));
+            initChart(resumoCat);
+        }
+
+        function initChart(resumo) {
+            const ctx = document.getElementById('chartCategorias').getContext('2d');
+            if(chart) chart.destroy();
+            chart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: Object.values(resumo),
+                        backgroundColor: ['#10b981', '#f43f5e', '#3b82f6', '#f59e0b', '#8b5cf6', '#1e293b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { cutout: '80%', plugins: { legend: { display: false } } }
+            });
+        }
+
+        function add(tipo) {
+            const desc = document.getElementById('desc').value;
+            const valor = parseFloat(document.getElementById('val').value);
+            const cat = document.getElementById('cat').value;
+            const dataSel = document.getElementById('dataInput').value;
+            if(!desc || !valor || !cat) return;
+            transacoes.unshift({ 
+                desc, valor, tipo, cat, 
+                data: dataSel ? new Date(dataSel).toLocaleDateString('pt-BR') : new Date().toLocaleDateString('pt-BR') 
+            });
+            document.getElementById('desc').value = '';
+            document.getElementById('val').value = '';
+            atualizar();
+        }
+
+        function del(i) { if(confirm("Apagar?")) { transacoes.splice(i, 1); atualizar(); } }
+
+        function exportarCSV() {
+            let csv = "Data;Descricao;Valor;Tipo;Categoria\n";
+            transacoes.forEach(t => csv += `${t.data};${t.desc};${t.valor};${t.tipo};${t.cat}\n`);
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "Siqueira_Financas_Pessoal.csv";
+            link.click();
+        }
+
+        document.getElementById('dataInput').valueAsDate = new Date();
+        atualizar();
+    </script>
+</body>
+</html>
